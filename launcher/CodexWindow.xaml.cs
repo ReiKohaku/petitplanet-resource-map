@@ -18,6 +18,7 @@ namespace ResourceMapLauncher
     public partial class CodexWindow : Window
     {
         private readonly string _root;
+        private readonly string _baseUrl;
         private readonly HttpClient _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(180) };
         private List<CodexItem> _items = new List<CodexItem>();
         private bool _initializing;
@@ -29,6 +30,7 @@ namespace ResourceMapLauncher
         {
             InitializeComponent();
             _root = root;
+            _baseUrl = ServerSettings.Load(root).BaseUrl;
             _initializing = true;
             CategoryBox.SelectedValue = "all";
             QualityBox.SelectedValue = "all";
@@ -117,7 +119,7 @@ namespace ResourceMapLauncher
             DataNotice.Text = "正在只抓取运行中游戏的图鉴数据…";
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8791/api/codex/capture");
+                using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/codex/capture");
                 req.Headers.TryAddWithoutValidation("X-PetitPlanet-Action", "1");
                 using var resp = await _http.SendAsync(req);
                 var text = await resp.Content.ReadAsStringAsync();
@@ -156,7 +158,7 @@ namespace ResourceMapLauncher
             ClearCodexCacheButton.IsEnabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8791/api/codex/cache/clear");
+                using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/codex/cache/clear");
                 req.Headers.TryAddWithoutValidation("X-PetitPlanet-Action", "1");
                 using var resp = await _http.SendAsync(req);
                 var text = await resp.Content.ReadAsStringAsync();

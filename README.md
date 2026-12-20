@@ -189,9 +189,13 @@
 
 从源码构建发布包时，需要先把 Release ZIP 中的 `runtime/`、`icons/`、`map-assets/` 放到项目根目录，再执行 `dotnet build launcher/ResourceMapLauncher.csproj -c Release` 和 `python build_snapshot_release.py`。
 
+## 服务地址设置
+
+启动器中点击“工具箱·设置 → 服务设置”，或在主界面服务卡片点击“修改”，即可编辑本地服务的监听地址和端口（默认 `127.0.0.1:8791`）。设置保存在 `state/server_settings.json`，软件更新时不会被清除；若服务正在运行，保存后会自动重启以应用新设置。需要局域网访问时可绑定 `0.0.0.0`，此时同一网络的其他设备可以访问地图页面，请自行评估网络安全。
+
 ## 本地服务安全
 
-- 服务只监听 `127.0.0.1`；每次请求校验 `Host`，只接受本机地址，拒绝 DNS Rebinding 形式的域名 Host。
+- 服务默认监听 `127.0.0.1`，可在启动器中修改；绑定回环地址时每次请求校验 `Host`，只接受本机地址，拒绝 DNS Rebinding 形式的域名 Host。绑定 `0.0.0.0` 时会放宽 Host/Origin 以允许局域网访问，写操作仍要求自定义请求头。
 - 所有写操作（抓取、停止、配置）要求同源 `Origin` 和自定义请求头 `X-PetitPlanet-Action`，浏览器跨站页面无法直接触发抓取或停止。
 - 响应带 `X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'` 等头部，禁止被其他页面嵌入点击劫持。
 - 地图页面不执行游戏数据中的 HTML；名称、玩家昵称和悬浮提示按文本或转义 HTML 输出。
@@ -201,7 +205,7 @@
 - 发布包不包含作者的地形、实时实体、玩家身份或旧会话缓存；每个账号第一次抓取会重建自己的星球地图；
 - 不包含 `state/config.json`、`state/discovery.json`、`state/pointers.json`、`state/terrain_identity.json`、`state/codex_objects.json`、`state/live-timeline.jsonl`；
 - 图鉴收集进度 `state/star_map.json` 发布时为空白，不携带原账号进度；
-- 地图抓取服务只监听 127.0.0.1、不上传本地抓取数据、不发送遥测；启动器会访问 GitHub Releases 检查新版本；
+- 地图抓取服务默认只监听 127.0.0.1（可自定义）、不上传本地抓取数据、不发送遥测；启动器会访问 GitHub Releases 检查新版本；
 - 运行后你自己抓取的数据只保存在本机 `state/` 中。如果你在多人地图抓取，抓到的快照会包含当前地图里的其他玩家信息；分享截图或快照前请自行检查；
 - 可设置 `PP_PRIVACY=1` 启动快照服务，使抓取结果默认脱敏（玩家名/UID 隐藏、GUID 重新编号）；本发布包没有预设这个变量。
 
@@ -259,7 +263,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `snapshot_server.py` | 本地 HTTP 服务（只绑定 127.0.0.1） |
+| `snapshot_server.py` | 本地 HTTP 服务（默认绑定 127.0.0.1，可配置） |
 | `snapshot_view.html` | 地图页面 |
 | `snapshot_collect.py` | 单次外部 PSS 快照采集入口 |
 | `snapshot.py` | PSS 快照/进程读取封装 |

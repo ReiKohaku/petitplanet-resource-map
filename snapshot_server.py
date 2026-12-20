@@ -18,6 +18,9 @@ QUALITY = os.path.join(STATE, "quality_by_name.json")
 QUALITY_CONFIG = os.path.join(STATE, "quality_by_config.json")
 PAGE = os.path.join(HERE, "snapshot_view.html")
 CONFIG = os.path.join(STATE, "config.json")
+SERVER_SETTINGS = os.path.join(STATE, "server_settings.json")
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8791
 
 _busy = False
 _stopping = False
@@ -99,6 +102,38 @@ def get_player_uid():
             return int(json.load(f).get("player_uid") or 0)
     except Exception:
         return 0
+
+
+def read_server_settings():
+    """Read listen host/port from state/server_settings.json.
+
+    The launcher writes this file; CLI arguments (port, then optional host)
+    override it for manual or legacy invocations.
+    """
+    host, port = DEFAULT_HOST, DEFAULT_PORT
+    try:
+        with open(SERVER_SETTINGS, encoding="utf-8-sig") as f:
+            data = json.load(f)
+            h = str(data.get("host") or "").strip()
+            if h:
+                host = h
+            p = int(data.get("port") or 0)
+            if 1 <= p <= 65535:
+                port = p
+    except Exception:
+        pass
+    if len(sys.argv) > 1:
+        try:
+            p = int(sys.argv[1])
+            if 1 <= p <= 65535:
+                port = p
+        except ValueError:
+            pass
+    if len(sys.argv) > 2:
+        h = sys.argv[2].strip()
+        if h:
+            host = h
+    return host.lower(), port
 
 
 def recipe_capture_now():
@@ -354,6 +389,10 @@ def capture_now(refresh_terrain=False):
 
 
 class QuietHTTPServer(ThreadingHTTPServer):
+    def __init__(self, address, handler, bind_host=DEFAULT_HOST):
+        self.bind_host = bind_host
+        super().__init__(address, handler)
+
     def handle_error(self, request, client_address):
         # Browsers routinely close/refresh a tab while images/JSON are still
         # loading. That is a normal ConnectionResetError, not an app fault.
@@ -397,12 +436,27 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, BrokenPipeError):
             return
 
+    def _bind_host(self):
+        return getattr(self.server, "bind_host", DEFAULT_HOST)
+
+    @staticmethod
+    def _is_loopback(bind):
+        return (not bind) or bind.lower() in ("127.0.0.1", "localhost", "::1")
+
     def _allowed_hosts(self):
         port = int(self.server.server_address[1])
-        return {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost"}
+        allowed = {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost"}
+        bind = self._bind_host()
+        if bind and not self._is_loopback(bind):
+            allowed.add(f"{bind.lower()}:{port}")
+        return allowed
 
     def _host_ok(self):
         host = (self.headers.get("Host") or "").strip().lower()
+        # When bound to all interfaces the client address is unpredictable;
+        # write actions are still guarded by the custom header below.
+        if self._bind_host().lower() == "0.0.0.0":
+            return bool(host)
         return host in self._allowed_hosts()
 
     def _origin_ok(self):
@@ -410,7 +464,18 @@ class Handler(BaseHTTPRequestHandler):
         if not origin:
             return True
         port = int(self.server.server_address[1])
-        return origin in {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+        bind = self._bind_host()
+        if bind.lower() == "0.0.0.0":
+            try:
+                from urllib.parse import urlparse
+                parsed = urlparse(origin)
+                return parsed.scheme in ("http", "https") and parsed.port == port
+            except Exception:
+                return False
+        allowed = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+        if bind and not self._is_loopback(bind):
+            allowed.add(f"http://{bind.lower()}:{port}")
+        return origin in allowed
 
     def _local_write_ok(self):
         # A custom header forces a CORS preflight for cross-origin browser JS;
@@ -581,6 +646,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
-    print(f"PetitPlanet snapshot map: http://127.0.0.1:{port}/", flush=True)
-    QuietHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    host, port = read_server_settings()
+    print(f"PetitPlanet snapshot map: http://{host}:{port}/", flush=True)
+    QuietHTTPServer((host, port), Handler, bind_host=host).serve_forever()

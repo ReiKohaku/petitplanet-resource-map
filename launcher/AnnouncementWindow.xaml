@@ -151,7 +151,7 @@
             <Run FontWeight="Bold" Foreground="#4A3823" Text="运行条件："/><Run Text="Windows 10/11 64 位；游戏已启动并进入岛屿世界；游戏更新后内存偏移可能失效。"/>
           </TextBlock>
           <TextBlock FontSize="12" Foreground="#6F5A3D" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6">
-            <Run FontWeight="Bold" Foreground="#4A3823" Text="本地运行："/><Run Text="地图抓取服务仅监听 127.0.0.1；启动器会访问 GitHub Releases 检查更新，不上传本地抓取数据；点击下载链接会由浏览器访问外部网站。"/>
+            <Run FontWeight="Bold" Foreground="#4A3823" Text="本地运行："/><Run Text="地图抓取服务默认仅监听 127.0.0.1，可在工具箱的“服务设置”中修改；启动器会访问 GitHub Releases 检查更新，不上传本地抓取数据；点击下载链接会由浏览器访问外部网站。"/>
           </TextBlock>
           <TextBlock FontSize="12" Foreground="#6F5A3D" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6">
             <Run FontWeight="Bold" Foreground="#4A3823" Text="外部读取："/><Run Text="通过 Windows PSS 外部快照读取，不注入 DLL、不写游戏内存；"/><Run FontWeight="Bold" Foreground="#8B3E2C" Text="读取游戏进程可能违反游戏服务条款，存在账号或封号风险，请自行评估并承担。"/>

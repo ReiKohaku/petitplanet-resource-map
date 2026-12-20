@@ -25,7 +25,8 @@ namespace ResourceMapLauncher
 {
     public partial class MainWindow : Window
     {
-        private const string BaseUrl = "http://127.0.0.1:8791";
+        private ServerSettings _serverSettings = ServerSettings.CreateDefault();
+        private string BaseUrl => _serverSettings.BaseUrl;
         private const string GithubUrl = "https://github.com/WeskNissenFOX/petitplanet-resource-map";
         private const string AfdianUrl = "https://afdian.com/a/WNF074";
 
@@ -90,7 +91,9 @@ namespace ResourceMapLauncher
         {
             InitializeComponent();
             _root = FindRoot();
-            AppendLog("启动器启动 root=" + _root + " version=v1.0.3");
+            _serverSettings = ServerSettings.Load(_root);
+            UpdateServerAddress();
+            AppendLog("启动器启动 root=" + _root + " version=v1.0.3 服务地址=" + _serverSettings.BaseUrl);
             _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1.5) };
             _hotkeyHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(180) };
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -116,6 +119,22 @@ namespace ResourceMapLauncher
                 dir = parent.FullName;
             }
             return AppDomain.CurrentDomain.BaseDirectory;
+        }
+
+        private void UpdateServerAddress()
+        {
+            try
+            {
+                ServerAddressText.Text = _serverSettings.BaseUrl + "/";
+                ServerScopeText.Text = IsLoopbackHost(_serverSettings.host) ? "仅本机可访问" : "监听所有网卡";
+            }
+            catch { }
+        }
+
+        private static bool IsLoopbackHost(string? host)
+        {
+            var h = (host ?? "").ToLowerInvariant();
+            return h == "127.0.0.1" || h == "localhost" || h == "::1";
         }
 
         private string FindPython()
@@ -272,6 +291,33 @@ namespace ResourceMapLauncher
                 return;
             }
             SaveHotkeySettings();
+        }
+
+        private async Task OpenServerSettingsAsync()
+        {
+            var dlg = new ServerSettingsWindow(_serverSettings) { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+
+            var next = dlg.Result;
+            bool changed = !string.Equals(next.host, _serverSettings.host, StringComparison.OrdinalIgnoreCase)
+                           || next.port != _serverSettings.port;
+            if (!changed) return;
+
+            bool wasRunning = _serviceState != ServiceState.Stopped || _serverProcess != null;
+            // Stop through the OLD address, otherwise the shutdown request never reaches the service.
+            if (wasRunning)
+                await StopServiceAsync(force: true);
+
+            _serverSettings = next;
+            next.Save(_root);
+            UpdateServerAddress();
+            AppendLog("服务地址已更新：" + _serverSettings.BaseUrl);
+
+            if (wasRunning)
+                await StartServiceAsync();
+            else
+                MessageBox.Show(this, "设置已保存，下次启动服务时生效。", "服务设置",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static T? ReadJson<T>(string json) where T : class
@@ -670,6 +716,8 @@ namespace ResourceMapLauncher
             ShowAnnouncement();
         }
 
+        private void ServerSettingsButton_Click(object sender, RoutedEventArgs e) => _ = OpenServerSettingsAsync();
+
         private void ToolboxButton_Click(object sender, RoutedEventArgs e) => OpenToolbox();
 
         private void OpenToolbox()
@@ -680,7 +728,8 @@ namespace ResourceMapLauncher
                 return;
             }
             var win = new ToolboxWindow(_root, ShowAnnouncement, OpenHotkeySettings, OpenLogFile,
-                () => _ = CheckForUpdatesAsync(false), () => _ = ExportDiagnosticsAsync()) { Owner = this };
+                () => _ = CheckForUpdatesAsync(false), () => _ = ExportDiagnosticsAsync(),
+                () => _ = OpenServerSettingsAsync()) { Owner = this };
             _toolbox = win;
             win.Closed += (_, __) => { _toolbox = null; };
             win.Show();
@@ -893,7 +942,7 @@ namespace ResourceMapLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = python,
-                    Arguments = "-X utf8 snapshot_server.py 8791",
+                    Arguments = "-X utf8 snapshot_server.py " + _serverSettings.port + " " + _serverSettings.host,
                     WorkingDirectory = _root,
                     UseShellExecute = false,
                     CreateNoWindow = true,
@@ -906,7 +955,8 @@ namespace ResourceMapLauncher
                 psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
                 var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-                AppendLog("启动本地服务：" + python + " -X utf8 snapshot_server.py 8791");
+                AppendLog("启动本地服务：" + python + " -X utf8 snapshot_server.py " +
+                          _serverSettings.port + " " + _serverSettings.host);
                 process.OutputDataReceived += (_, args) => { if (args.Data != null) AppendLog("PY " + args.Data); };
                 process.ErrorDataReceived += (_, args) => { if (args.Data != null) AppendLog("PY-ERR " + args.Data); };
                 process.Start();
@@ -938,7 +988,7 @@ namespace ResourceMapLauncher
             }
             else
             {
-                AppendLog("服务启动失败：请检查 8791 端口是否被占用，或查看 state/launcher.log。");
+                AppendLog("服务启动失败：请检查 " + _serverSettings.port + " 端口是否被占用，或查看 state/launcher.log。");
                 SetState(ServiceState.Failed);
             }
         }
@@ -1097,7 +1147,7 @@ namespace ResourceMapLauncher
                     PrimaryIconPlay.Visibility = Visibility.Visible;
                     PrimaryButton.IsEnabled = true;
                     StopButton.Visibility = Visibility.Collapsed;
-                    ServiceHint.Text = "服务启动失败。请检查 state\\launcher.log，或确认 8791 端口未被占用。";
+                    ServiceHint.Text = "服务启动失败。请检查 state\\launcher.log，或确认 " + _serverSettings.port + " 端口未被占用。";
                     break;
             }
         }

@@ -17,6 +17,7 @@ namespace ResourceMapLauncher
     public partial class RecipeWindow : Window
     {
         private readonly string _root;
+        private readonly string _baseUrl;
         private readonly HttpClient _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(180) };
         private List<RecipeCatalogEntry> _catalog = new List<RecipeCatalogEntry>();
         private HashSet<int> _learned = new HashSet<int>();
@@ -27,6 +28,7 @@ namespace ResourceMapLauncher
         {
             InitializeComponent();
             _root = root;
+            _baseUrl = ServerSettings.Load(root).BaseUrl;
             _initializing = true;
             MethodBox.SelectedValue = "all";
             QualityBox.SelectedValue = "all";
@@ -255,7 +257,7 @@ namespace ResourceMapLauncher
             DataNotice.Text = "正在只抓取运行中游戏的菜谱状态…";
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8791/api/recipe/capture");
+                using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/recipe/capture");
                 req.Headers.TryAddWithoutValidation("X-PetitPlanet-Action", "1");
                 using var resp = await _http.SendAsync(req);
                 var text = await resp.Content.ReadAsStringAsync();
@@ -293,7 +295,7 @@ namespace ResourceMapLauncher
             ClearRecipeCacheButton.IsEnabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8791/api/recipe/cache/clear");
+                using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/recipe/cache/clear");
                 req.Headers.TryAddWithoutValidation("X-PetitPlanet-Action", "1");
                 using var resp = await _http.SendAsync(req);
                 var text = await resp.Content.ReadAsStringAsync();

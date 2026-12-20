@@ -334,8 +334,9 @@
                 <StackPanel>
                   <TextBlock Text="本地服务" FontSize="10.5" FontWeight="Bold" Foreground="#A08A67"/>
                   <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock Text="http://127.0.0.1:8791" FontFamily="Cascadia Code, Consolas, Microsoft YaHei UI" FontSize="12.5" Foreground="#4A3721"/>
-                    <TextBlock Text="仅本机可访问" FontSize="11" Foreground="#B09872" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ServerAddressText" Text="http://127.0.0.1:8791" FontFamily="Cascadia Code, Consolas, Microsoft YaHei UI" FontSize="12.5" Foreground="#4A3721"/>
+                    <TextBlock x:Name="ServerScopeText" Text="仅本机可访问" FontSize="11" Foreground="#B09872" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource LinkButtonStyle}" Click="ServerSettingsButton_Click" Content="修改" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="修改监听地址与端口"/>
                   </StackPanel>
                 </StackPanel>
                 <Button x:Name="StopButton" Grid.Column="1" Style="{StaticResource StopButtonStyle}" Click="StopButton_Click" Content="停止服务" VerticalAlignment="Top"/>

@@ -158,16 +158,20 @@
               <TextBlock Text="星光小站" FontSize="15" FontWeight="Bold" Foreground="#3F2E1C" HorizontalAlignment="Center" Margin="0,12,0,0"/>
             </StackPanel>
           </Button>
-          <Button Style="{StaticResource TileStyle}" IsEnabled="False" ToolTip="占位：等待下一次加入新功能">
+          <Button Style="{StaticResource TileStyle}" Click="ServerSettings_Click" ToolTip="设置本地地图服务的监听地址与端口">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Border Width="88" Height="88" CornerRadius="22" Background="#EFE6D5" BorderBrush="#E0D2B8" BorderThickness="1">
-                <Canvas Width="88" Height="88">
-                  <Ellipse Canvas.Left="15" Canvas.Top="15" Width="58" Height="58" Fill="#FFF9EC" Stroke="#B8A17A" StrokeThickness="3.5"/>
-                  <Ellipse Canvas.Left="27" Canvas.Top="40" Width="7" Height="7" Fill="#B8A17A"/>
-                  <Ellipse Canvas.Left="41" Canvas.Top="40" Width="7" Height="7" Fill="#B8A17A"/>
-                  <Ellipse Canvas.Left="55" Canvas.Top="40" Width="7" Height="7" Fill="#B8A17A"/>
-                </Canvas>
+              <Border Width="88" Height="88" CornerRadius="22" Background="#E6EFD8" BorderBrush="#C9DAB0" BorderThickness="1">
+                <Viewbox Width="66" Height="66" Margin="0">
+                  <Canvas Width="100" Height="100">
+                    <Path Data="M18,22 L82,22 A6,6 0 0 1 88,28 L88,44 A6,6 0 0 1 82,50 L18,50 A6,6 0 0 1 12,44 L12,28 A6,6 0 0 1 18,22 Z M18,60 L82,60 A6,6 0 0 1 88,66 L88,82 A6,6 0 0 1 82,88 L18,88 A6,6 0 0 1 12,82 L12,66 A6,6 0 0 1 18,60 Z"
+                          Fill="#FFF9EC" Stroke="#6B4A27" StrokeThickness="4.5" StrokeLineJoin="Round"/>
+                    <Ellipse Canvas.Left="20" Canvas.Top="31" Width="7" Height="7" Fill="#6F9550"/>
+                    <Ellipse Canvas.Left="20" Canvas.Top="69" Width="7" Height="7" Fill="#6F9550"/>
+                    <Path Data="M36,35 L70,35 M36,73 L70,73" Stroke="#C69B5A" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
               </Border>
+              <TextBlock Text="服务设置" FontSize="15" FontWeight="Bold" Foreground="#3F2E1C" HorizontalAlignment="Center" Margin="0,12,0,0"/>
             </StackPanel>
           </Button>
           <Border Height="148" Background="Transparent"/>
