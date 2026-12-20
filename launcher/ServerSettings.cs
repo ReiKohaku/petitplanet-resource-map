@@ -18,7 +18,22 @@ namespace ResourceMapLauncher
         public static ServerSettings CreateDefault() =>
             new ServerSettings { host = DefaultHost, port = DefaultPort };
 
-        public string BaseUrl => "http://" + (host ?? DefaultHost) + ":" + port;
+        /// <summary>连接/浏览器访问用的地址。0.0.0.0 只是"监听所有网卡"的绑定
+        /// 地址，不能作为连接目标（Windows/.NET 下连接会异常）；本机访问统一
+        /// 归一化为 127.0.0.1。启动服务时仍用原始 host 作为绑定参数。</summary>
+        public string ConnectHost
+        {
+            get
+            {
+                var h = NormalizeHost(host ?? DefaultHost);
+                return h == "0.0.0.0" ? "127.0.0.1" : h;
+            }
+        }
+
+        public string BaseUrl => "http://" + ConnectHost + ":" + port;
+
+        /// <summary>实际绑定的监听地址（保留 0.0.0.0 原值）。</summary>
+        public string BindHost => NormalizeHost(host ?? DefaultHost);
 
         public static string GetPath(string root) => Path.Combine(root, "state", "server_settings.json");
 
