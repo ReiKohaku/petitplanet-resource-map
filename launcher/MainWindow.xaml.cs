@@ -93,7 +93,7 @@ namespace ResourceMapLauncher
             _root = FindRoot();
             _serverSettings = ServerSettings.Load(_root);
             UpdateServerAddress();
-            AppendLog("启动器启动 root=" + _root + " version=v1.0.3 服务地址=" + _serverSettings.BaseUrl);
+            AppendLog("启动器启动 root=" + _root + " version=v1.0.5 服务地址=" + _serverSettings.BaseUrl);
             _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1.5) };
             _hotkeyHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(180) };
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -731,7 +731,18 @@ namespace ResourceMapLauncher
                 () => _ = CheckForUpdatesAsync(false), () => _ = ExportDiagnosticsAsync(),
                 () => _ = OpenServerSettingsAsync()) { Owner = this };
             _toolbox = win;
-            win.Closed += (_, __) => { _toolbox = null; };
+            var wasMinimized = WindowState == WindowState.Minimized;
+            win.Closed += (_, __) =>
+            {
+                _toolbox = null;
+                // Closing the toolbox must not minimize the main launcher. Restore it
+                // if the owned-window activation path changed its state.
+                if (!wasMinimized && WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                    try { Activate(); } catch { }
+                }
+            };
             win.Show();
         }
 

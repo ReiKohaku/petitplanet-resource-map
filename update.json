@@ -1,19 +1,16 @@
 {
-  "version": "v1.0.3",
+  "version": "v1.0.5",
   "summary": [
-    "更新窗口重做：绿色/奶油风格、按内容自适应高度、圆角裁剪，内容最多 10 行；",
-    "保留 GitHub、蓝奏云两个手动下载按钮，新增自动下载并安装；",
-    "自动下载显示进度、速率和完成后文件路径，可打开路径；",
-    "安装时自动关闭软件、替换程序文件并重启，保留 state 缓存；",
-    "安装成功后自动删除下载 ZIP 和临时解压目录；取消下载清理 .part；",
-    "蓝奏云密码不再明文显示，点击下载时复制到剪贴板；",
-    "更新信息新增 Cloudflare 备用源与 jsDelivr/Fastly/GitHub raw；",
-    "工具箱新增“下载完整日志”，导出系统/运行/地图/实体/抓取统计及原始日志；",
-    "补全胡途指路牌、岛屿宝箱、旅行漂流星及小岛地形/模型修复；",
-    "继续沿用外部 PSS 只读方式，不注入游戏。"
+    "修复 PSS 快照克隆残留，不再留下空壳 PetitPlanet.exe；",
+    "图鉴抓取改为全量扫描，地图页同步刷新解锁状态；",
+    "菜谱改为本地字典纯展示，不再抓取或缓存已学状态；",
+    "新增平面视角、幻彩生物刷新提醒、生物图标大小滑块和玩家隐私开关；",
+    "星级、品质筛选改为默认全选的多选，移除全部选项；",
+    "草丛、中心广场、码头、土坑等模型与分类优化；",
+    "修复关闭工具箱时主窗口被最小化的问题。"
   ],
-  "download_url": "https://github.com/WeskNissenFOX/petitplanet-resource-map/releases/download/v1.0.3/PetitPlanet-Resource-Map-v1.0.3-windows-x64.zip",
-  "lanzou_url": "https://wwapd.lanzn.com/iwZeo4k7cz4d",
-  "lanzou_password": "hgbq",
-  "html_url": "https://github.com/WeskNissenFOX/petitplanet-resource-map/releases/tag/v1.0.3"
+  "download_url": "https://github.com/WeskNissenFOX/petitplanet-resource-map/releases/download/v1.0.5/PetitPlanet-Resource-Map-v1.0.5-windows-x64.zip",
+  "lanzou_url": "https://wwapd.lanzn.com/idv8E4kbefxi",
+  "lanzou_password": "bwpc",
+  "html_url": "https://github.com/WeskNissenFOX/petitplanet-resource-map/releases/tag/v1.0.5"
 }
