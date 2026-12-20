@@ -669,13 +669,71 @@ class Handler(BaseHTTPRequestHandler):
             allowed.add(f"http://{bind.lower()}:{port}")
         return origin in allowed
 
+    def _write_check(self):
+        """Return (allowed, reason, action_ok, site_ok) for a local write.
+
+        The custom header forces a CORS preflight for cross-origin browser JS;
+        this server never answers preflight, so a random website cannot POST
+        a capture / shutdown / config change to the localhost service. Host
+        and Origin checks also stop DNS-rebinding reads.
+
+        Browsers set Sec-Fetch-Site themselves and a cross-origin page cannot
+        forge "same-origin", so it is a safe fallback when an intermediary
+        (WebView / embedded browser / privacy tool) strips or rewrites the
+        custom action header or Origin.
+
+        Allow when Host is valid AND at least one of {action header,
+        browser-asserted same-origin} is present AND at least one of
+        {matching Origin, browser-asserted same-origin} is present. A
+        cross-site page can satisfy neither the action header (CORS preflight
+        would be blocked) nor same-origin, so the cross-site guard is intact.
+        This tolerates a rewritten Origin such as "http://127.0.0.1" without
+        a port when the browser says same-origin.
+        """
+        host_ok = self._host_ok()
+        origin_ok = self._origin_ok()
+        action = (self.headers.get("X-PetitPlanet-Action") or "").strip().lower()
+        action_ok = (action == "1")
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        site_ok = (site == "same-origin")
+        allowed = host_ok and (action_ok or site_ok) and (origin_ok or site_ok)
+        reason = ""
+        if not allowed:
+            if not host_ok:
+                reason = "host"
+            elif not action_ok and not site_ok:
+                reason = "action"
+            else:
+                reason = "origin"
+        return allowed, reason, action_ok, site_ok
+
     def _local_write_ok(self):
-        # A custom header forces a CORS preflight for cross-origin browser JS;
-        # this server never answers preflight, so a random website cannot POST
-        # a capture / shutdown / config change to the localhost service. Host
-        # and Origin checks also stop DNS-rebinding reads.
-        return (self._host_ok() and self._origin_ok() and
-                self.headers.get("X-PetitPlanet-Action") == "1")
+        return self._write_check()[0]
+
+    def _record_write_diag(self, reason, action_ok, site_ok):
+        """Log suspicious local-write headers so a 403 can be diagnosed."""
+        try:
+            rec = {
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "reason": reason,
+                "path": self.path.split("?", 1)[0],
+                "host": self.headers.get("Host") or "",
+                "origin": self.headers.get("Origin") or "",
+                "action": self.headers.get("X-PetitPlanet-Action") or "",
+                "sec_fetch_site": self.headers.get("Sec-Fetch-Site") or "",
+                "referer": self.headers.get("Referer") or "",
+                "user_agent": self.headers.get("User-Agent") or "",
+                "bind_host": self._bind_host(),
+                "listen_port": int(self.server.server_address[1]),
+                "host_ok": bool(self._host_ok()),
+                "origin_ok": bool(self._origin_ok()),
+                "action_ok": bool(action_ok),
+                "site_ok": bool(site_ok),
+                "allowed": bool(self._write_check()[0]),
+            }
+            diag.append_jsonl(os.path.join(STATE, "write-auth.jsonl"), rec)
+        except Exception:
+            pass
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
@@ -752,8 +810,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         try:
-            if not self._local_write_ok():
-                self._json(403, {"ok": False, "error": "forbidden"})
+            allowed, reason, action_ok, site_ok = self._write_check()
+            # Record any request whose custom header was missing/altered so a
+            # real 403 can be traced; also record same-origin fallbacks that
+            # were allowed, to confirm the fallback path in the field.
+            if not action_ok or not allowed:
+                self._record_write_diag(reason, action_ok, site_ok)
+            if not allowed:
+                self._json(403, {"ok": False, "error": "forbidden",
+                                 "reason": reason})
                 return
             if path == "/api/snapshot/capture":
                 from urllib.parse import urlparse, parse_qs
