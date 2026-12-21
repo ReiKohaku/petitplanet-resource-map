@@ -33,6 +33,31 @@ STATE = os.path.join(HERE, "state")
 DISCOVERY = os.path.join(STATE, "discovery.json")
 POINTERS = os.path.join(STATE, "pointers.json")
 
+
+def discovery_addr(value, label):
+    """Parse an address from discovery.json.
+
+    Discoveries written by older builds store hex strings, but some code paths
+    persist ints. Both are valid; a missing (None) component is a real discovery
+    failure and must surface a clear, actionable error instead of the cryptic
+    ``int() can't convert non-string with explicit base`` TypeError.
+    """
+    if value is None or value == "":
+        raise RuntimeError(
+            f"discovery 缺少 {label} 地址（玩家组件未定位到）；"
+            "请进入游戏世界后重新抓取")
+    if isinstance(value, bool):
+        raise RuntimeError(f"discovery 的 {label} 地址无效: {value!r}")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        s = value.strip()
+        try:
+            return int(s, 16) if s.lower().startswith("0x") else int(s, 10)
+        except ValueError:
+            raise RuntimeError(f"discovery 的 {label} 地址无法解析: {value!r}") from None
+    raise RuntimeError(f"discovery 的 {label} 地址类型无效: {type(value).__name__}")
+
 TYPE_INDEX = {
     "core": 2436, "entitydata": 35044, "sync": 29948, "transform": 20515,
     "root": 20733, "stamina": 14758, "fastdata": 4254, "treeinfo": 30402,
@@ -144,9 +169,13 @@ class Collector:
             self.disc = None
         sig = self.snap.u64(self.klass["core"])
         fresh = False
-        if self.disc and self.disc.get("chosen_core"):
+        # A discovery with an unresolvable player (transform/stamina missing)
+        # must not be reused: it would crash downstream on int(None, 16).
+        player = self.disc.get("player") or {} if self.disc else {}
+        player_ok = bool(player.get("transform")) and bool(player.get("stamina_component"))
+        if self.disc and self.disc.get("chosen_core") and player_ok:
             try:
-                fresh = self.snap.u64(int(self.disc["chosen_core"]["address"], 16)) == sig
+                fresh = self.snap.u64(discovery_addr(self.disc["chosen_core"]["address"], "chosen_core")) == sig
             except Exception:
                 fresh = False
         if not self.disc or not fresh:
@@ -164,14 +193,14 @@ class Collector:
             self.player_uid = int(self.disc.get("player_uid") or self.player_uid or 0)
         with open(POINTERS, encoding="utf8") as f:
             self.pointers = json.load(f)
-        self.core = int(self.disc["chosen_core"]["address"], 16)
+        self.core = discovery_addr(self.disc["chosen_core"]["address"], "chosen_core")
         self.player_guid = str(self.disc["player_guid"])
         syncs = [s for s in self.disc.get("sync_candidates", []) if s.get("fields")]
         if not syncs:
             raise RuntimeError("PlayerSyncData not found in discovery")
-        self.sync = int(syncs[0]["address"], 16)
-        self.player_transform = int(self.disc["player"]["transform"], 16)
-        self.player_stamina = int(self.disc["player"]["stamina_component"], 16)
+        self.sync = discovery_addr(syncs[0]["address"], "PlayerSyncData")
+        self.player_transform = discovery_addr(self.disc["player"].get("transform"), "player.transform")
+        self.player_stamina = discovery_addr(self.disc["player"].get("stamina_component"), "player.stamina_component")
         if self.snap.u64(self.core) != self.klass["core"]:
             raise RuntimeError("EntityManagerCore identity changed after discovery")
 
@@ -1537,11 +1566,11 @@ class Collector:
             if not player.get("transform") or not player.get("stamina_component"):
                 raise RuntimeError("player components not found")
             self.disc = report
-            self.core = int(report["chosen_core"]["address"], 16)
+            self.core = discovery_addr(report["chosen_core"]["address"], "chosen_core")
             self.player_guid = str(report["player_guid"])
-            self.sync = int(syncs[0]["address"], 16)
-            self.player_transform = int(player["transform"], 16)
-            self.player_stamina = int(player["stamina_component"], 16)
+            self.sync = discovery_addr(syncs[0]["address"], "PlayerSyncData")
+            self.player_transform = discovery_addr(player["transform"], "player.transform")
+            self.player_stamina = discovery_addr(player["stamina_component"], "player.stamina_component")
             self._refresh_players()
             with open(POINTERS, encoding="utf8") as f:
                 self.pointers = json.load(f)

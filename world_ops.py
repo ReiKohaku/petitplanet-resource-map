@@ -163,6 +163,7 @@ def discover_world(snap, r, uid=None):
 
     comps = []
     comp_maps = {}
+    comp_maps_all = {}  # unfiltered by `active`, used as a fallback for the local player
     for raw in dictionary(snap, snap.u64(CORE + 0x40), 24):
         key, val = struct.unpack_from("<QQ", raw, 8)
         try:
@@ -180,7 +181,9 @@ def discover_world(snap, r, uid=None):
             comps.append({"type_index": idx, "type_name": ti.get("type_name"),
                           "count": count, "stride": stride, "array": hex(val)})
             if stride == 8:
-                comp_maps[idx] = {str(g): v for g, v in zip(gp, vp) if str(g) in active}
+                full = {str(g): v for g, v in zip(gp, vp)}
+                comp_maps_all[idx] = full
+                comp_maps[idx] = {g: v for g, v in full.items() if g in active}
         except Exception as e:
             comps.append({"key": hex(key), "error": str(e)})
     report["components"] = comps
@@ -275,12 +278,24 @@ def discover_world(snap, r, uid=None):
     report["player"] = {}
     if player_guid:
         pm = report["player"]
-        tr = comp_maps.get(20515, {}).get(player_guid)
-        st = comp_maps.get(14758, {}).get(player_guid)
-        rt = comp_maps.get(20733, {}).get(player_guid)
+        # Prefer the active-filtered map; the local player is a live entity,
+        # so fall back to the unfiltered map if active filtering missed its
+        # guid (e.g. an updated game writes the guid in a slightly different
+        # form). This avoids emitting None components that crash the collector.
+        def _local_component(idx):
+            return comp_maps.get(idx, {}).get(player_guid) or \
+                   comp_maps_all.get(idx, {}).get(player_guid)
+        tr = _local_component(20515)
+        st = _local_component(14758)
+        rt = _local_component(20733)
         pm["transform"] = hex(tr) if tr else None
         pm["stamina_component"] = hex(st) if st else None
         pm["entity_root"] = hex(rt) if rt else None
+        if not tr or not st:
+            report["player_component_warning"] = (
+                f"local player components unresolved in "
+                f"{len(comp_maps.get(20515, {}))} active transform entries; "
+                "capture may fail if the player is not in a loaded world")
         if tr:
             x, y, z = struct.unpack("<3f", snap.read(tr + 0xE0, 12))
             pm["world_xyz"] = [x, y, z]
