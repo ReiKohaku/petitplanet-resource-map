@@ -542,6 +542,7 @@
           <option value="plan">平面视角</option>
         </select>
         <label class="check"><input id="labelToggle" type="checkbox" checked>矿体/玩家标注</label>
+        <label class="check" title="只显示剩余砍伐次数大于 0 的树木"><input id="treeChopToggle" type="checkbox">只看可砍树木</label>
         <label class="view-switch" title="透视 / 正交投影切换"><span>透视</span><input id="orthoToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span>正交</span></label>
         <button type="button" id="themeToggle" class="pill theme-btn" title="切换日间/夜间主题" aria-pressed="false">☾ 夜间</button>
       </div>
@@ -821,7 +822,7 @@ const FLOWER_RULES = [["奶黄","#f4dc7a"],["奶桃","#f6b8c8"],["奶白","#f0ea
 // (island_bounds), so visiting another player's map re-fits the camera.
 const DEFAULT_ISLAND = { x0:329, x1:514, y0:132, y1:259, cx:421.5, cy:195.5 };
 const DEG = Math.PI / 180;
-const state = { data:null, meta:null, names:{}, namesByConfig:{}, officialNamesByConfig:{}, officialNamesByStem:{}, playerDirectory:{}, iconManifest:{by_config:{},by_stem:{}}, starMap:{}, starMapReady:false, codexUnlockTimer:null, rainbowBannerKey:"", qualityByName:{}, qualityByConfig:{}, bioTypes:new Set(["insect","fish","coast"]), bioStars:new Set(["1","2","3","rainbow"]), bioQualities:new Set(["white","purple","gold"]), bioUncollectedOnly:false, bioIconScale:1, hidePlayerIdentity:false, enabled:new Set(), legendAllVisible:true, knownKinds:new Set(), initialized:false, selected:null, extent:"main", labels:true, lastFrame:-1, lastOk:0, byGuid:new Map(), contained:new Set(), containerContents:new Map(), terrainReady:false, maxHeight:0, terrainId:null, reefGroups:[], reefGroupByGuid:new Map(), fishGroups:[], fishInfoByGuid:new Map(), hits:[], hoverGuid:null, pointer:{x:0,y:0,inside:false}, noticesCollapsed:false };
+const state = { data:null, meta:null, names:{}, namesByConfig:{}, officialNamesByConfig:{}, officialNamesByStem:{}, playerDirectory:{}, iconManifest:{by_config:{},by_stem:{}}, starMap:{}, starMapReady:false, codexUnlockTimer:null, rainbowBannerKey:"", qualityByName:{}, qualityByConfig:{}, bioTypes:new Set(["insect","fish","coast"]), bioStars:new Set(["1","2","3","rainbow"]), bioQualities:new Set(["white","purple","gold"]), bioUncollectedOnly:false, treeChopOnly:false, bioIconScale:1, hidePlayerIdentity:false, enabled:new Set(), legendAllVisible:true, knownKinds:new Set(), initialized:false, selected:null, extent:"main", labels:true, lastFrame:-1, lastOk:0, byGuid:new Map(), contained:new Set(), containerContents:new Map(), terrainReady:false, maxHeight:0, terrainId:null, reefGroups:[], reefGroupByGuid:new Map(), fishGroups:[], fishInfoByGuid:new Map(), hits:[], hoverGuid:null, pointer:{x:0,y:0,inside:false}, noticesCollapsed:false };
 state.monitoring=false;
 const cam = { tx:DEFAULT_ISLAND.cx, tz:DEFAULT_ISLAND.cy, yaw:32*DEG, pitch:58*DEG, zoom:4.2, panX:0, panY:0, dist:340, ortho:false };
 // View lock: click a compass cardinal to freeze yaw, while zoom and pitch
@@ -3830,6 +3831,8 @@ function renderMap(){
     if(DECORATION_KINDS.has(kind)) continue;
     if(state.contained && state.contained.has(e.guid)) continue; // inside a tank/furniture
     if(!BIO_KINDS.has(kind) && !state.enabled.has(kind)) continue;
+    // "Only choppable trees": hide trees whose remaining chop count is 0/unknown.
+    if(state.treeChopOnly && kind==="tree" && !(Number(e.chopping_drop)>0)) continue;
     let gx=e.grid_xy[0], gy=e.grid_xy[1];
     // Small display-only placement nudges (east = -X); used by the flower
     // stall so it sits slightly further east without mutating live data.
@@ -4815,6 +4818,7 @@ $("resetView").addEventListener("click", resetView);
 $("viewUnlock").addEventListener("click", unlockView);
 $("extentSelect").addEventListener("change", applyExtent);
 $("labelToggle").addEventListener("change", e=>{ state.labels=e.target.checked; if(state.data){ renderMap(); } });
+$("treeChopToggle").addEventListener("change", e=>{ state.treeChopOnly=e.target.checked; if(state.data){ renderMap(); } });
 $("noticeToggle").addEventListener("click", ()=>{ state.noticesCollapsed=!state.noticesCollapsed; renderNotices(); });
 $("orthoToggle").addEventListener("change", e=>{
   if(isPlanMode()){ e.target.checked=true; return; }
