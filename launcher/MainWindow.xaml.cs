@@ -119,7 +119,7 @@ namespace ResourceMapLauncher
             _root = FindRoot();
             _serverSettings = ServerSettings.Load(_root);
             UpdateServerAddress();
-            AppendLog("启动器启动 root=" + _root + " version=v1.0.6.3 服务地址=" + _serverSettings.BaseUrl);
+            AppendLog("启动器启动 root=" + _root + " version=v1.1.1 服务地址=" + _serverSettings.BaseUrl);
             _gameProfile = ReadGameProfile();
             ApplyGameProfileUI();
             _profileReady = true;
@@ -339,9 +339,12 @@ namespace ResourceMapLauncher
 
         protected override void OnClosed(EventArgs e)
         {
+            _timer.Stop();
+            ThemeManager.ThemeChanged -= OnThemeChanged;
             UnregisterHotkeys();
             _hotkeySource?.RemoveHook(HotkeyWndProc);
             try { _hotkeyHttp.Dispose(); } catch { }
+            try { _http.Dispose(); } catch { }
             DisposeTrayIcon();
             base.OnClosed(e);
         }
@@ -1458,7 +1461,7 @@ namespace ResourceMapLauncher
                 if (_serverProcess != null)
                 {
                     if (!_serverProcess.HasExited && !_serverProcess.WaitForExit(1200))
-                        _serverProcess.Kill();
+                        KillProcessTree(_serverProcess);
                 }
             }
             catch { }
@@ -1467,13 +1470,32 @@ namespace ResourceMapLauncher
             SetState(ServiceState.Stopped);
         }
 
+        private static void KillProcessTree(Process process)
+        {
+            if (process == null) return;
+            try
+            {
+                if (!process.HasExited)
+                {
+                    using (var killer = Process.Start(new ProcessStartInfo("taskkill",
+                               "/PID " + process.Id + " /T /F")
+                           { UseShellExecute = false, CreateNoWindow = true }))
+                    {
+                        try { killer?.WaitForExit(1500); } catch { }
+                    }
+                }
+            }
+            catch { }
+            try { if (!process.HasExited) process.Kill(); } catch { }
+        }
+
         private void DisposeServerProcess()
         {
             try
             {
                 if (_serverProcess != null)
                 {
-                    if (!_serverProcess.HasExited) _serverProcess.Kill();
+                    KillProcessTree(_serverProcess);
                     _serverProcess.Dispose();
                 }
             }
