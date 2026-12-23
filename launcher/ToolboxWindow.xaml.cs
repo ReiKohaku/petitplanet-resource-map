@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,23 +9,15 @@ namespace ResourceMapLauncher
     public partial class ToolboxWindow : Window
     {
         private readonly string _root;
-        private readonly Action _showAnnouncement;
-        private readonly Action _showHotkeys;
-        private readonly Action _openLog;
-        private readonly Action _checkUpdate;
-        private readonly Action _exportDiagnostics;
+        private readonly Action _openSettings;
         private readonly Action _showServerSettings;
 
-        public ToolboxWindow(string root, Action showAnnouncement, Action showHotkeys, Action openLog, Action checkUpdate, Action exportDiagnostics, Action showServerSettings)
+        public ToolboxWindow(string root, Action openSettings, Action showServerSettings)
         {
             InitializeComponent();
             WindowFrame.AddRoundedFrame(this, Root, "E_DCC9A7");
             _root = root;
-            _showAnnouncement = showAnnouncement;
-            _showHotkeys = showHotkeys;
-            _openLog = openLog;
-            _checkUpdate = checkUpdate;
-            _exportDiagnostics = exportDiagnostics;
+            _openSettings = openSettings;
             _showServerSettings = showServerSettings;
         }
 
@@ -49,17 +40,19 @@ namespace ResourceMapLauncher
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
+        private void Settings_Click(object sender, RoutedEventArgs e) => _openSettings?.Invoke();
+
         private void Codex_Click(object sender, RoutedEventArgs e)
         {
             var win = new CodexWindow(_root);
-            try { win.Owner = Application.Current.MainWindow; } catch { }
+            try { win.Owner = this; } catch { }
             win.Show();
         }
 
         private void Recipe_Click(object sender, RoutedEventArgs e)
         {
             var win = new RecipeWindow(_root);
-            try { win.Owner = Application.Current.MainWindow; } catch { }
+            try { win.Owner = this; } catch { }
             win.Show();
         }
 
@@ -73,10 +66,7 @@ namespace ResourceMapLauncher
         }
 
         private void ServerSettings_Click(object sender, RoutedEventArgs e) => _showServerSettings?.Invoke();
-        private void Announcement_Click(object sender, RoutedEventArgs e) => _showAnnouncement?.Invoke();
-        private void Hotkey_Click(object sender, RoutedEventArgs e) => _showHotkeys?.Invoke();
-        private void Log_Click(object sender, RoutedEventArgs e) => _openLog?.Invoke();
-        private void Update_Click(object sender, RoutedEventArgs e) => _checkUpdate?.Invoke();
+
 
         private void AutoFish_Click(object sender, RoutedEventArgs e)
         {
@@ -89,6 +79,5 @@ namespace ResourceMapLauncher
                 MessageBox.Show("打开 GitHub 页面失败：\n" + ex.Message, "自动钓鱼", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
-        private void Diagnostics_Click(object sender, RoutedEventArgs e) => _exportDiagnostics?.Invoke();
     }
 }
